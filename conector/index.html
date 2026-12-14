@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060708">
+<title>Conector para agentes de IA · Meus Centavos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@300&family=Onest:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#060708;--card:#101416;--line:#232b2e;--fg:#eef0ea;--mute:#8d9591;--mint:#7fe0b0;
+  --display:'Big Shoulders Display','Arial Narrow',sans-serif;--body:'Onest',system-ui,-apple-system,sans-serif;color-scheme:dark
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);
+  padding:calc(env(safe-area-inset-top) + 40px) 22px calc(env(safe-area-inset-bottom) + 48px);max-width:680px;margin:0 auto}
+h1{font-family:var(--display);font-weight:300;font-size:56px;line-height:1;color:var(--mint)}
+h2{font-weight:500;font-size:19px;margin-top:32px}
+p,li{color:var(--mute);font-size:16px;line-height:1.55}
+p{margin-top:10px}
+ul{margin-top:10px;padding-left:20px}
+li{margin-top:6px}
+b{color:var(--fg);font-weight:500}
+a{color:var(--mint)}
+.updated{font-size:14px;margin-top:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px;margin-top:24px}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;color:var(--fg);word-break:break-all}
+table{width:100%;border-collapse:collapse;margin-top:12px}td{border-top:1px solid var(--line);padding:9px 6px 9px 0;vertical-align:top;color:var(--mute);font-size:15px;line-height:1.45}td:first-child{color:var(--fg);white-space:nowrap}
+</style>
+</head>
+<body>
+  <h1>Meus Centavos no seu agente de IA</h1>
+  <p class="updated">Conector MCP · atualizado em 13 de dezembro de 2026</p>
+
+  <div class="card">
+    <p style="margin-top:0">Com o conector, o Claude, o ChatGPT ou outro agente compatível com MCP responde perguntas sobre
+    as finanças da sua família e, <b>se você permitir</b>, lança despesas e importa faturas. Ele vê só o que você vê no app,
+    entra com a sua conta e pode ser desconectado a qualquer momento. <b>O conector não move dinheiro</b>: não faz
+    pagamentos, transferências nem investimentos, não se conecta a bancos e não dá conselhos financeiros.</p>
+  </div>
+
+  <h2>Antes de conectar</h2>
+  <ul>
+    <li>Uma conta no Meus Centavos (app para iPhone e Android), com a família já criada.</li>
+    <li>Uma conta no agente de IA que você usa.</li>
+  </ul>
+
+  <h2>Como conectar</h2>
+  <p><b>Pelo diretório do agente:</b> procure "Meus Centavos" na lista de conectores ou apps do Claude ou do ChatGPT,
+  toque em Conectar, entre com a mesma conta do app e toque em Permitir.</p>
+  <p><b>Como conector personalizado</b> (outros agentes MCP): adicione este endereço:</p>
+  <p><code>https://lplvdugodwrdolocorng.supabase.co/functions/v1/mcp</code></p>
+  <p>Na tela de autorização, a opção <b>"Também pode lançar"</b> começa desligada. Sem ela o agente só consulta.</p>
+
+  <h2>O que o agente pode fazer</h2>
+  <table>
+    <tr><td>resumo_do_mes</td><td>Totais do mês: despesas da família, suas despesas pessoais, suas receitas e gastos por categoria.</td></tr>
+    <tr><td>buscar_lancamentos</td><td>Procura lançamentos por período, texto, categoria, conta ou escopo.</td></tr>
+    <tr><td>contas_fixas</td><td>Contas e receitas fixas do mês, com o que já foi pago.</td></tr>
+    <tr><td>orcamentos</td><td>Orçamento de cada categoria e quanto já foi gasto.</td></tr>
+    <tr><td>totais_por_mes</td><td>Despesas e receitas mês a mês, para comparar.</td></tr>
+    <tr><td>acerto_do_mes</td><td>Como as despesas da família ficam divididas entre os adultos.</td></tr>
+    <tr><td>contas_e_cartoes</td><td>Contas e cartões cadastrados (nome, banco, fechamento e vencimento).</td></tr>
+    <tr><td>categorias</td><td>Categorias de despesa e receita da família.</td></tr>
+    <tr><td>lancar</td><td>Registra uma despesa ou receita, inclusive parcelada. Só com "Pode lançar" ligado.</td></tr>
+    <tr><td>importar_linhas</td><td>Registra várias linhas de uma fatura ou extrato colado na conversa, sem duplicar o que já existe. Só com "Pode lançar".</td></tr>
+    <tr><td>desfazer</td><td>Apaga lançamentos feitos pelo próprio agente nas últimas 24 horas. Não apaga nada do que você lançou no app.</td></tr>
+  </table>
+
+  <h2>Exemplos</h2>
+  <ul>
+    <li>"Quanto a família gastou em dezembro, e em quê?"</li>
+    <li>"Estamos dentro do orçamento de mercado este mês?"</li>
+    <li>"Lança 45 reais de farmácia no cartão Nubank, despesa da família."</li>
+    <li>"Importa esta fatura do cartão" (com o texto da fatura colado).</li>
+  </ul>
+
+  <h2>Segurança e controle</h2>
+  <ul>
+    <li>O agente entra com OAuth: você faz login no Meus Centavos e autoriza. Ele nunca recebe a sua senha.</li>
+    <li>Ele vê exatamente o que você vê no app: lançamentos da família e os seus pessoais. Pessoais de outros adultos não.</li>
+    <li>Lançamentos feitos pelo agente aparecem no app com a marca "via" e o nome do agente.</li>
+    <li>O agente não edita nem apaga o que foi lançado no app, e não muda contas, categorias, orçamentos nem a família.</li>
+    <li>Para desligar "Pode lançar" ou desconectar: no app, <b>Mais → Agentes de IA</b>.</li>
+  </ul>
+
+  <h2>Privacidade</h2>
+  <p>O que o agente consulta vai para o serviço do agente, conforme a política dele. Detalhes na
+  <a href="../privacidade/">política de privacidade</a> e nos <a href="../termos/">termos de uso</a>.</p>
+
+  <h2 id="suporte">Suporte</h2>
+  <p><a href="mailto:hemersonalsilva@gmail.com">hemersonalsilva@gmail.com</a>. Respondemos em até 3 dias úteis.</p>
+
+  <h2 lang="en">In English</h2>
+  <p lang="en">Meus Centavos is a Brazilian family-budget app. This MCP connector lets an AI agent read the family's
+  ledger (8 read-only tools) and, only if the user enables "Também pode lançar" on the consent screen, record
+  expenses or import statement lines (2 additive write tools) and undo entries the agent itself created in the last
+  24 hours (1 destructive tool). It never moves money, connects to banks or gives financial advice. Auth: OAuth 2.1
+  with PKCE and dynamic client registration. Support: hemersonalsilva@gmail.com.</p>
+</body>
+</html>
