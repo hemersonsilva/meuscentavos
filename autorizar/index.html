@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060708">
+<meta name="robots" content="noindex">
+<title>Conectar um agente · Meus Centavos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@300&family=Onest:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#060708;--card:#101416;--line:#232b2e;--fg:#eef0ea;--mute:#8d9591;--mint:#7fe0b0;--ink:#06231a;--alert:#ff8a7a;
+  --display:'Big Shoulders Display','Arial Narrow',sans-serif;--body:'Onest',system-ui,-apple-system,sans-serif;color-scheme:dark
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);
+  padding:calc(env(safe-area-inset-top) + 40px) 22px calc(env(safe-area-inset-bottom) + 48px);max-width:520px;margin:0 auto}
+h1{font-family:var(--display);font-weight:300;font-size:48px;line-height:1.02;color:var(--mint)}
+p,li{color:var(--mute);font-size:16px;line-height:1.55}
+p{margin-top:12px}
+ul{margin-top:10px;padding-left:20px}
+li{margin-top:6px}
+b{color:var(--fg);font-weight:500}
+a{color:var(--mint)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px;margin-top:24px}
+.card p:first-child{margin-top:0}
+.who{font-size:14px}
+.actions{display:grid;gap:10px;margin-top:24px}
+button{font:500 17px var(--body);border-radius:16px;padding:16px;border:1px solid var(--line);cursor:pointer}
+button.primary{background:var(--mint);color:var(--ink);border-color:var(--mint)}
+button.ghost{background:transparent;color:var(--fg)}
+button:disabled{opacity:.5;cursor:default}
+.link{background:none;border:none;padding:0;color:var(--mint);font:inherit;font-size:14px;cursor:pointer;text-decoration:underline}
+.error{color:var(--alert)}
+.grant{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.grant:first-of-type{border-top:none}
+.grant button{padding:10px 14px;font-size:15px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+  <h1>Conectar um agente</h1>
+
+  <div id="loading" class="card"><p>Carregando…</p></div>
+
+  <div id="signin" class="card" hidden>
+    <p>Um agente de IA (como o Claude) pediu acesso às suas finanças no Meus Centavos.</p>
+    <p>Entre com a <b>mesma conta Google</b> que você usa no app para ver o pedido.</p>
+    <div class="actions"><button class="primary" id="google">Entrar com Google</button></div>
+  </div>
+
+  <div id="consent" hidden>
+    <div class="card">
+      <p><b id="client">Um agente</b> quer acessar suas finanças no Meus Centavos.</p>
+      <p>Ele vai poder <b>consultar</b> o que você vê no app: lançamentos da família e os seus, contas fixas,
+      orçamentos, a divisão entre os adultos, contas e categorias.</p>
+      <p>Ele <b>não</b> vai poder lançar, mudar ou apagar nada.</p>
+      <p>As respostas vão para o serviço do agente e seguem as regras de privacidade dele.
+      <a href="../privacidade/">Nossa política de privacidade</a>.</p>
+      <p class="who">Volta para: <span id="redirect"></span></p>
+    </div>
+    <div class="actions">
+      <button class="primary" id="approve">Permitir</button>
+      <button class="ghost" id="deny">Recusar</button>
+    </div>
+  </div>
+
+  <div id="grants" hidden>
+    <div class="card" id="grantsList"></div>
+    <p>Para conectar um agente, adicione nele o conector <b>https://lplvdugodwrdolocorng.supabase.co/functions/v1/mcp</b>.</p>
+  </div>
+
+  <div id="nofamily" class="card" hidden>
+    <p>Esta conta ainda não está numa família do Meus Centavos. Entre no app com ela primeiro, ou troque de conta.</p>
+    <div class="actions"><button class="ghost" id="deny2">Recusar o pedido</button></div>
+  </div>
+
+  <p id="account" class="who" hidden>Conta: <span id="email"></span> · <button class="link" id="switch">trocar</button></p>
+  <p id="error" class="error" hidden></p>
+
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
+
+const SUPABASE_URL = 'https://lplvdugodwrdolocorng.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_-FkNl_OAbcthwZBqnjX3ew_jzuWqP7i';
+const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true } });
+
+const $ = (id) => document.getElementById(id);
+const show = (id) => { for (const s of ['loading', 'signin', 'consent', 'nofamily', 'grants']) $(s).hidden = s !== id; };
+const fail = (text) => { $('error').textContent = text; $('error').hidden = false; };
+
+// The request id survives the Google round trip in the page address; kept here too, in case it doesn't.
+const params = new URLSearchParams(location.search);
+const authorizationId = params.get('authorization_id') ?? sessionStorage.getItem('authorization_id');
+if (authorizationId) sessionStorage.setItem('authorization_id', authorizationId);
+
+async function decide(approve) {
+  for (const b of ['approve', 'deny', 'deny2']) $(b).disabled = true;
+  const { data, error } = approve
+    ? await supabase.auth.oauth.approveAuthorization(authorizationId)
+    : await supabase.auth.oauth.denyAuthorization(authorizationId);
+  if (error) {
+    for (const b of ['approve', 'deny', 'deny2']) $(b).disabled = false;
+    return fail(`Não deu certo: ${error.message}`);
+  }
+  sessionStorage.removeItem('authorization_id');
+  location.href = data.redirect_url;
+}
+
+$('google').onclick = async () => {
+  const back = `${location.origin}${location.pathname}${authorizationId ? `?authorization_id=${encodeURIComponent(authorizationId)}` : ''}`;
+  const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: back, queryParams: { prompt: 'select_account' } } });
+  if (error) fail(`Não foi possível entrar: ${error.message}`);
+};
+$('switch').onclick = async () => { await supabase.auth.signOut(); location.reload(); };
+$('approve').onclick = () => decide(true);
+$('deny').onclick = () => decide(false);
+$('deny2').onclick = () => decide(false);
+
+/** Without a pending request: the agents this account allowed, to disconnect them. */
+async function listGrants() {
+  const box = $('grantsList');
+  const { data, error } = await supabase.auth.oauth.listGrants();
+  if (error) return fail(`Não foi possível listar os agentes: ${error.message}`);
+  box.replaceChildren();
+  const title = document.createElement('p');
+  title.innerHTML = data.length ? '<b>Agentes conectados</b>' : 'Nenhum agente conectado a esta conta.';
+  box.append(title);
+  for (const g of data) {
+    const row = document.createElement('div');
+    row.className = 'grant';
+    const label = document.createElement('p');
+    label.style.marginTop = '0';
+    label.textContent = `${g.client.name || 'Agente'} · desde ${new Date(g.granted_at).toLocaleDateString('pt-BR')}`;
+    const button = document.createElement('button');
+    button.className = 'ghost';
+    button.textContent = 'Desconectar';
+    button.onclick = async () => {
+      button.disabled = true;
+      const { error: e } = await supabase.auth.oauth.revokeGrant({ clientId: g.client.id });
+      if (e) { button.disabled = false; return fail(`Não deu certo: ${e.message}`); }
+      await listGrants();
+    };
+    row.append(label, button);
+    box.append(row);
+  }
+  show('grants');
+}
+
+async function start() {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) {
+    if (!authorizationId) $('signin').querySelector('p').textContent = 'Veja e desconecte os agentes de IA ligados à sua conta do Meus Centavos.';
+    return show('signin');
+  }
+
+  $('email').textContent = session.user.email ?? 'sem e-mail';
+  $('account').hidden = false;
+  if (!authorizationId) return listGrants();
+
+  const { data: memberId } = await supabase.rpc('finance_member_id');
+  if (!memberId) return show('nofamily');
+
+  const { data, error } = await supabase.auth.oauth.getAuthorizationDetails(authorizationId);
+  if (error) { show(null); return fail(`Pedido inválido ou vencido: ${error.message}. Tente conectar de novo pelo agente.`); }
+  // Already allowed before: back to the agent.
+  if (!('authorization_id' in data) && data.redirect_url) { location.href = data.redirect_url; return; }
+
+  $('client').textContent = data.client?.name || 'Um agente';
+  try { $('redirect').textContent = new URL(data.redirect_uri).host; } catch { $('redirect').textContent = data.redirect_uri ?? '—'; }
+  show('consent');
+}
+
+start().catch((e) => { show(null); fail(`Algo deu errado: ${e.message ?? e}`); });
+</script>
+</body>
+</html>
