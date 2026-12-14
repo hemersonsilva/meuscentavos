@@ -34,6 +34,9 @@ button.ghost{background:transparent;color:var(--fg)}
 button:disabled{opacity:.5;cursor:default}
 .link{background:none;border:none;padding:0;color:var(--mint);font:inherit;font-size:14px;cursor:pointer;text-decoration:underline}
 .error{color:var(--alert)}
+.check{display:flex;gap:12px;align-items:flex-start;margin-top:14px;color:var(--mute);font-size:16px;line-height:1.5;cursor:pointer}
+.check input{width:22px;height:22px;margin-top:2px;accent-color:var(--mint);flex:none}
+.small{font-size:14px;margin-top:4px}
 .grant{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .grant:first-of-type{border-top:none}
 .grant button{padding:10px 14px;font-size:15px}
@@ -56,7 +59,11 @@ button:disabled{opacity:.5;cursor:default}
       <p><b id="client">Um agente</b> quer acessar suas finanças no Meus Centavos.</p>
       <p>Ele vai poder <b>consultar</b> o que você vê no app: lançamentos da família e os seus, contas fixas,
       orçamentos, a divisão entre os adultos, contas e categorias.</p>
-      <p>Ele <b>não</b> vai poder lançar, mudar ou apagar nada.</p>
+      <label class="check"><input type="checkbox" id="canWrite">
+        <span><b>Também pode lançar</b> despesas e receitas, e importar faturas. Ele pede a sua confirmação no chat
+        e só desfaz o que ele mesmo lançou, em até 24 h.</span></label>
+      <p>Ele <b>não</b> vai poder editar nem apagar o que foi lançado de outro jeito, nem mexer em contas,
+      categorias ou na família. Você muda isso depois nesta mesma página.</p>
       <p>As respostas vão para o serviço do agente e seguem as regras de privacidade dele.
       <a href="../privacidade/">Nossa política de privacidade</a>.</p>
       <p class="who">Volta para: <span id="redirect"></span></p>
@@ -96,6 +103,8 @@ const params = new URLSearchParams(location.search);
 const authorizationId = params.get('authorization_id') ?? sessionStorage.getItem('authorization_id');
 if (authorizationId) sessionStorage.setItem('authorization_id', authorizationId);
 
+let clientId = null;
+
 async function decide(approve) {
   for (const b of ['approve', 'deny', 'deny2']) $(b).disabled = true;
   const { data, error } = approve
@@ -106,6 +115,13 @@ async function decide(approve) {
     return fail(`Não deu certo: ${error.message}`);
   }
   sessionStorage.removeItem('authorization_id');
+  if (approve && clientId) {
+    const { error: e } = await supabase.rpc('finance_agent_set_grant', { p_client: clientId, p_can_write: $('canWrite').checked });
+    if (e && $('canWrite').checked) {
+      fail('Conectado só para consultar: não foi possível guardar a permissão de lançar. Ligue depois nesta página.');
+      await new Promise((r) => setTimeout(r, 4000));
+    }
+  }
   location.href = data.redirect_url;
 }
 
@@ -124,6 +140,8 @@ async function listGrants() {
   const box = $('grantsList');
   const { data, error } = await supabase.auth.oauth.listGrants();
   if (error) return fail(`Não foi possível listar os agentes: ${error.message}`);
+  const { data: rights } = await supabase.from('agent_grants').select('client_id, can_write');
+  const writes = new Set((rights ?? []).filter((r) => r.can_write).map((r) => r.client_id));
   box.replaceChildren();
   const title = document.createElement('p');
   title.innerHTML = data.length ? '<b>Agentes conectados</b>' : 'Nenhum agente conectado a esta conta.';
@@ -134,6 +152,22 @@ async function listGrants() {
     const label = document.createElement('p');
     label.style.marginTop = '0';
     label.textContent = `${g.client.name || 'Agente'} · desde ${new Date(g.granted_at).toLocaleDateString('pt-BR')}`;
+    const toggle = document.createElement('label');
+    toggle.className = 'check small';
+    const box2 = document.createElement('input');
+    box2.type = 'checkbox';
+    box2.checked = writes.has(g.client.id);
+    box2.onchange = async () => {
+      box2.disabled = true;
+      const { error: e } = await supabase.rpc('finance_agent_set_grant', { p_client: g.client.id, p_can_write: box2.checked });
+      box2.disabled = false;
+      if (e) { box2.checked = !box2.checked; fail(`Não deu certo: ${e.message}`); }
+    };
+    const text = document.createElement('span');
+    text.textContent = 'Pode lançar';
+    toggle.append(box2, text);
+    const info = document.createElement('div');
+    info.append(label, toggle);
     const button = document.createElement('button');
     button.className = 'ghost';
     button.textContent = 'Desconectar';
@@ -143,7 +177,7 @@ async function listGrants() {
       if (e) { button.disabled = false; return fail(`Não deu certo: ${e.message}`); }
       await listGrants();
     };
-    row.append(label, button);
+    row.append(info, button);
     box.append(row);
   }
   show('grants');
@@ -152,7 +186,7 @@ async function listGrants() {
 async function start() {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) {
-    if (!authorizationId) $('signin').querySelector('p').textContent = 'Veja e desconecte os agentes de IA ligados à sua conta do Meus Centavos.';
+    if (!authorizationId) $('signin').querySelector('p').textContent = 'Veja os agentes de IA ligados à sua conta do Meus Centavos, escolha quais podem lançar e desconecte os que não usa mais.';
     return show('signin');
   }
 
@@ -168,6 +202,7 @@ async function start() {
   // Already allowed before: back to the agent.
   if (!('authorization_id' in data) && data.redirect_url) { location.href = data.redirect_url; return; }
 
+  clientId = data.client?.id ?? null;
   $('client').textContent = data.client?.name || 'Um agente';
   try { $('redirect').textContent = new URL(data.redirect_uri).host; } catch { $('redirect').textContent = data.redirect_uri ?? '—'; }
   show('consent');
