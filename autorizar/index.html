@@ -36,6 +36,10 @@ button:disabled{opacity:.5;cursor:default}
 .error{color:var(--alert)}
 .check{display:flex;gap:12px;align-items:flex-start;margin-top:14px;color:var(--mute);font-size:16px;line-height:1.5;cursor:pointer}
 .check input{width:22px;height:22px;margin-top:2px;accent-color:var(--mint);flex:none}
+details.mail{margin-top:18px}
+details.mail summary{cursor:pointer;color:var(--mute);font-size:15px}
+.mail form{display:grid;gap:10px;margin-top:12px}
+.mail input{font:400 17px var(--body);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:14px;padding:14px}
 .small{font-size:14px;margin-top:4px}
 .grant{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .grant:first-of-type{border-top:none}
@@ -52,6 +56,14 @@ button:disabled{opacity:.5;cursor:default}
     <p>Um agente de IA (como o Claude) pediu acesso às suas finanças no Meus Centavos.</p>
     <p>Entre com a <b>mesma conta Google</b> que você usa no app para ver o pedido.</p>
     <div class="actions"><button class="primary" id="google">Entrar com Google</button></div>
+    <details class="mail">
+      <summary>Entrar com e-mail e senha</summary>
+      <form id="mailForm">
+        <input id="mailUser" type="email" autocomplete="username" placeholder="E-mail" required>
+        <input id="mailPass" type="password" autocomplete="current-password" placeholder="Senha" required>
+        <button class="ghost" id="mailGo" type="submit">Entrar</button>
+      </form>
+    </details>
   </div>
 
   <div id="consent" hidden>
@@ -129,6 +141,15 @@ $('google').onclick = async () => {
   const back = `${location.origin}${location.pathname}${authorizationId ? `?authorization_id=${encodeURIComponent(authorizationId)}` : ''}`;
   const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: back, queryParams: { prompt: 'select_account' } } });
   if (error) fail(`Não foi possível entrar: ${error.message}`);
+};
+$('mailForm').onsubmit = async (event) => {
+  event.preventDefault();
+  $('mailGo').disabled = true;
+  const { error } = await supabase.auth.signInWithPassword({ email: $('mailUser').value.trim(), password: $('mailPass').value });
+  $('mailGo').disabled = false;
+  if (error) return fail(error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : `Não foi possível entrar: ${error.message}`);
+  $('error').hidden = true;
+  start();
 };
 $('switch').onclick = async () => { await supabase.auth.signOut(); location.reload(); };
 $('approve').onclick = () => decide(true);
