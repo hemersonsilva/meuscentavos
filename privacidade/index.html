@@ -65,6 +65,11 @@ a{color:var(--mint)}
       você retomá-la ao abrir o assistente; depois disso é apagada sozinha. Você pode apagá-la antes pelo ícone de lixeira
       no assistente, e ela também é apagada quando você exclui a sua conta. Guardamos ainda quantas perguntas você fez
       no dia, para o limite diário.</li>
+    <li><b>Agentes de IA que você conecta (Claude e outros):</b> só se você mesmo conectar o Meus Centavos a um agente
+      e tocar em Permitir na página de autorização. O agente passa a consultar o que você já vê no app (lançamentos da
+      família e os seus, contas fixas, orçamentos, divisão, contas e categorias), sem poder lançar, mudar ou apagar nada.
+      O que ele consulta vai para o serviço do agente que você escolheu e segue as regras de privacidade desse serviço,
+      não as nossas. Guardamos só a autorização (qual agente, desde quando), que vale até você desconectar o agente em <a href="../autorizar/">meuscentavos/autorizar</a>.</li>
     <li><b>Extratos importados:</b> o arquivo OFX ou CSV é lido no seu celular; só as linhas que você escolhe importar são salvas.</li>
     <li><b>Casa:</b> lista de compras, recados, receitas e fotos do mural, e cupons fiscais lidos pelo QR code (loja, itens e
       valores; não guardamos o nome nem o CPF do comprador).</li>
@@ -88,7 +93,8 @@ a{color:var(--mint)}
   <p>Em servidores do <a href="https://supabase.com/privacy">Supabase</a>, o serviço de banco de dados que o app usa,
   com conexão criptografada. O login usa a <a href="https://www.apple.com/br/legal/privacy/">Apple</a> ou o
   <a href="https://policies.google.com/privacy">Google</a>. Se você usar o assistente, as perguntas e os dados de cada
-  resposta passam pela <a href="https://www.anthropic.com/legal/privacy">Anthropic</a>. Não compartilhamos dados com mais
+  resposta passam pela <a href="https://www.anthropic.com/legal/privacy">Anthropic</a>. Se você conectar um agente de IA,
+  o que ele consulta vai para o serviço desse agente. Não compartilhamos dados com mais
   ninguém, a não ser por obrigação legal.</p>
 
   <h2>Por quanto tempo</h2>
